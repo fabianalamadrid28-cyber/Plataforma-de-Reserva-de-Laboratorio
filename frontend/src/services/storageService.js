@@ -1,5 +1,6 @@
-const API_BASE = '';
-const SESSION_STORAGE_KEY = 'edulab_usuario_activo';
+const BACKEND_HOST = 'plataforma-de-reserva-de-laboratorio-production.up.railway.app';
+const API_BASE = `https://${BACKEND_HOST}`;
+
 
 async function apiFetch(path, options = {}) {
   const { headers: customHeaders, body, ...rest } = options;
