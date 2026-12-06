@@ -7,7 +7,6 @@ async function apiFetch(path, options = {}) {
     ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...customHeaders
   };
-
   const response = await fetch(`${API_BASE}${path}`, {
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
