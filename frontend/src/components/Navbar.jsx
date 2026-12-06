@@ -75,20 +75,21 @@ export default function Navbar({
                 {esAdmin ? <ShieldCheck size={18} /> : <GraduationCap size={18} />}
               </div>
               <div className="user-info-text">
-                <span className="user-name">{usuarioActual.nombres.split(' ')[0]} {usuarioActual.apellidos.split(' ')[0]}</span>
+                <span className="user-name">{(usuarioActual.nombres || '').split(' ')[0]} {(usuarioActual.apellidos || '').split(' ')[0]}</span>
                 <span className={`user-role-tag ${esAdmin ? 'role-admin' : 'role-student'}`}>
                   {esAdmin ? 'ADMIN' : 'ESTUDIANTE'}
                 </span>
               </div>
 
-              {/* Botón rápido para alternar roles en demo */}
-              <button 
-                className="btn-switch-role" 
-                title={`Cambiar a ${esAdmin ? 'Estudiante' : 'Administrador'}`}
-                onClick={() => onCambiarRol(esAdmin ? 'ESTUDIANTE' : 'ADMINISTRADOR')}
-              >
-                Cambiar a {esAdmin ? 'Estudiante' : 'Admin'}
-              </button>
+              {onCambiarRol && (
+                <button 
+                  className="btn-switch-role" 
+                  title={`Cambiar a ${esAdmin ? 'Estudiante' : 'Administrador'}`}
+                  onClick={() => onCambiarRol(esAdmin ? 'ESTUDIANTE' : 'ADMINISTRADOR')}
+                >
+                  Cambiar a {esAdmin ? 'Estudiante' : 'Admin'}
+                </button>
+              )}
 
               <button 
                 className="btn-icon-logout" 

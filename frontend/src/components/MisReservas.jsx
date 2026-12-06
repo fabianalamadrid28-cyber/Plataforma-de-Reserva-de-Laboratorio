@@ -14,13 +14,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 
-// =============================================================================
-// MisReservas.jsx — SOLO VISUAL (sin lógica de backend)
-// =============================================================================
-// Muestra las reservas de demo que se pasan por props.
-// La cancelación es solo visual (muestra mensaje indicando que el backend
-// debe implementar la funcionalidad real).
-// =============================================================================
+import { reservasService } from '../services/storageService';
 
 export default function MisReservas({ 
   reservas, 
@@ -41,10 +35,21 @@ export default function MisReservas({
     return r.estado === filtroEstado;
   });
 
-  // Cancelación visual (sin lógica real)
-  const handleConfirmarCancelacion = (idReserva) => {
+  const handleConfirmarCancelacion = async (idReserva) => {
     setIdReservaParaCancelar(null);
-    setFeedback({ tipo: 'info', mensaje: 'Funcionalidad de cancelación pendiente de implementación en el backend.' });
+    try {
+      await reservasService.cancelarReserva(
+        idReserva,
+        usuarioActual?.idUsuario,
+        usuarioActual?.rol === 'ADMINISTRADOR'
+      );
+      setFeedback({ tipo: 'exito', mensaje: 'Reserva cancelada correctamente.' });
+      if (onActualizarLista) {
+        await onActualizarLista();
+      }
+    } catch (err) {
+      setFeedback({ tipo: 'error', mensaje: err.message || 'No se pudo cancelar la reserva.' });
+    }
     setTimeout(() => setFeedback(null), 4000);
   };
 

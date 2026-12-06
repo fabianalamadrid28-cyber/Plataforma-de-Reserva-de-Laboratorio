@@ -12,13 +12,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 
-// =============================================================================
-// ReservaModal.jsx — SOLO VISUAL (sin lógica de backend)
-// =============================================================================
-// El formulario se renderiza completo visualmente con todos sus pasos.
-// Al confirmar, genera una reserva de demo visual (sin persistencia).
-// La lógica real de creación de reservas la implementará el backend.
-// =============================================================================
+import { reservasService } from '../services/storageService';
 
 export default function ReservaModal({ 
   espacio, 
@@ -34,6 +28,7 @@ export default function ReservaModal({
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [disponibilidadHorarios, setDisponibilidadHorarios] = useState([]);
 
   // Inicializar fecha por defecto
   useEffect(() => {
@@ -49,15 +44,34 @@ export default function ReservaModal({
     }
   }, [isOpen]);
 
+  // Consultar disponibilidad real por fecha y espacio
+  useEffect(() => {
+    let activo = true;
+    async function cargarDisponibilidad() {
+      if (!isOpen || !espacio || !fecha) return;
+      try {
+        const slots = await reservasService.obtenerDisponibilidadFecha(espacio.idEspacio, fecha);
+        if (activo) {
+          setDisponibilidadHorarios(slots);
+        }
+      } catch {
+        if (activo) {
+          setDisponibilidadHorarios(horarios.map((h) => ({ ...h, disponible: true })));
+        }
+      }
+    }
+    cargarDisponibilidad();
+    return () => {
+      activo = false;
+    };
+  }, [isOpen, espacio, fecha, horarios]);
+
   if (!isOpen || !espacio) return null;
 
   const sede = sedes.find(s => s.idSede === espacio.idSede);
-
-  // Todos los horarios se muestran como disponibles (visual only)
-  const disponibilidadHorarios = horarios.map((h) => ({
-    ...h,
-    disponible: true  // Sin verificación real — el backend lo implementará
-  }));
+  const slotsParaMostrar = disponibilidadHorarios.length > 0
+    ? disponibilidadHorarios
+    : horarios.map((h) => ({ ...h, disponible: true }));
 
   const sugerenciasMotivo = [
     "Práctica libre de desarrollo de software",
@@ -67,11 +81,10 @@ export default function ReservaModal({
     "Estudio y trabajo colaborativo grupal"
   ];
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    // Validaciones visuales básicas (solo UI, sin lógica de negocio)
     if (!fecha) {
       setError('Selecciona una fecha válida.');
       return;
@@ -85,33 +98,21 @@ export default function ReservaModal({
       return;
     }
 
-    // Generar reserva de demo visual (sin persistencia)
     setLoading(true);
-    const horario = horarios.find(h => h.idHorario === Number(idHorario));
-    const codigoVerificacion = `LAB-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const reservaDemo = {
-      idReserva: Date.now(),
-      idUsuario: usuarioActual?.idUsuario,
-      usuarioNombre: `${usuarioActual?.nombres} ${usuarioActual?.apellidos}`,
-      idEspacio: espacio.idEspacio,
-      espacioNombre: espacio.nombre,
-      idSede: espacio.idSede,
-      sedeNombre: sede ? sede.nombre : 'Sede Principal',
-      idHorario: Number(idHorario),
-      horarioEtiqueta: horario ? horario.etiqueta : 'Horario asignado',
-      fecha,
-      motivo: motivo.trim(),
-      estado: 'CONFIRMADA',
-      codigoVerificacion,
-      fechaRegistro: new Date().toISOString()
-    };
-
-    // Simular un breve delay visual
-    setTimeout(() => {
+    try {
+      const nuevaReserva = await reservasService.crearReserva({
+        idUsuario: usuarioActual?.idUsuario,
+        idEspacio: espacio.idEspacio,
+        idHorario: Number(idHorario),
+        fecha,
+        motivo: motivo.trim()
+      });
+      onReservaExitosa(nuevaReserva);
+    } catch (err) {
+      setError(err.message || 'No se pudo registrar la reserva.');
+    } finally {
       setLoading(false);
-      onReservaExitosa(reservaDemo);
-    }, 400);
+    }
   };
 
   const fechaMinima = new Date().toISOString().split('T')[0];
@@ -172,7 +173,7 @@ export default function ReservaModal({
             </label>
             
             <div className="time-slots-grid">
-              {disponibilidadHorarios.map((h) => {
+              {slotsParaMostrar.map((h) => {
                 const seleccionado = Number(idHorario) === h.idHorario;
                 return (
                   <button

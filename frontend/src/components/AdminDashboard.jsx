@@ -17,13 +17,7 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 
-// =============================================================================
-// AdminDashboard.jsx — SOLO VISUAL (sin lógica de backend)
-// =============================================================================
-// El panel de administración se renderiza completo visualmente.
-// Las acciones (cambiar estado, crear espacio, gestionar reservas) solo
-// muestran mensajes indicando que el backend debe implementar la funcionalidad.
-// =============================================================================
+import { espaciosService, reservasService } from '../services/storageService';
 
 export default function AdminDashboard({ 
   espacios, 
@@ -52,23 +46,47 @@ export default function AdminDashboard({
   const totalReservas = reservas.length;
   const reservasConfirmadas = reservas.filter(r => r.estado === 'CONFIRMADA').length;
 
-  // Acciones visuales (sin lógica real)
-  const handleToggleEstadoEspacio = (espacio) => {
-    setMensajeAdmin(`Acción pendiente de backend: cambiar estado de "${espacio.nombre}".`);
+  const handleToggleEstadoEspacio = async (espacio) => {
+    const nuevoEstado = espacio.estado === 'DISPONIBLE' ? 'MANTENIMIENTO' : 'DISPONIBLE';
+    try {
+      await espaciosService.cambiarEstadoEspacio(espacio.idEspacio, nuevoEstado);
+      setMensajeAdmin(`Estado de "${espacio.nombre}" actualizado a ${nuevoEstado}.`);
+      if (onActualizarDatos) await onActualizarDatos();
+    } catch (err) {
+      setMensajeAdmin(err.message || 'No se pudo actualizar el estado del espacio.');
+    }
     setTimeout(() => setMensajeAdmin(null), 3500);
   };
 
-  const handleCrearEspacio = (e) => {
+  const handleCrearEspacio = async (e) => {
     e.preventDefault();
-    setModalNuevoEspacio(false);
-    setNuevoNombre('');
-    setNuevaDescripcion('');
-    setMensajeAdmin('Acción pendiente de backend: registrar nuevo espacio.');
+    try {
+      await espaciosService.crearEspacio({
+        idSede: Number(nuevoIdSede),
+        nombre: nuevoNombre.trim(),
+        tipo: nuevoTipo,
+        capacidad: Number(nuevaCapacidad),
+        descripcion: nuevaDescripcion.trim()
+      });
+      setModalNuevoEspacio(false);
+      setNuevoNombre('');
+      setNuevaDescripcion('');
+      setMensajeAdmin('Nuevo espacio registrado correctamente.');
+      if (onActualizarDatos) await onActualizarDatos();
+    } catch (err) {
+      setMensajeAdmin(err.message || 'No se pudo registrar el espacio.');
+    }
     setTimeout(() => setMensajeAdmin(null), 3500);
   };
 
-  const handleCambiarEstadoReserva = (idReserva, nuevoEstado) => {
-    setMensajeAdmin(`Acción pendiente de backend: cambiar reserva a estado ${nuevoEstado}.`);
+  const handleCambiarEstadoReserva = async (idReserva, nuevoEstado) => {
+    try {
+      await reservasService.actualizarEstado(idReserva, nuevoEstado);
+      setMensajeAdmin(`Reserva #${idReserva} actualizada a estado ${nuevoEstado}.`);
+      if (onActualizarDatos) await onActualizarDatos();
+    } catch (err) {
+      setMensajeAdmin(err.message || 'No se pudo actualizar la reserva.');
+    }
     setTimeout(() => setMensajeAdmin(null), 3500);
   };
 
@@ -199,7 +217,7 @@ export default function AdminDashboard({
                     <td>
                       <div className="table-space-cell">
                         <div className="table-space-name">{espacio.nombre}</div>
-                        <div className="table-space-sub">{espacio.descripcion.slice(0, 75)}...</div>
+                        <div className="table-space-sub">{(espacio.descripcion || '').slice(0, 75)}...</div>
                       </div>
                     </td>
                     <td>{sede?.nombre.split('-')[0] || 'Sede Principal'}</td>

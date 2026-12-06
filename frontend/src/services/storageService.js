@@ -1,129 +1,175 @@
-// =============================================================================
-// storageService.js — SOLO VISUAL (sin lógica de backend)
-// =============================================================================
-// Este archivo exporta funciones placeholder sin lógica real.
-// Toda la lógica de backend (autenticación, CRUD, localStorage) ha sido
-// removida para que el compañero encargado del backend la implemente
-// con sus propias rutas y servicios.
-//
-// Los componentes usan datos de demostración importados desde initialData.js
-// directamente a través de App.jsx (via props).
-// =============================================================================
+const API_BASE = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '');
+const SESSION_STORAGE_KEY = 'edulab_usuario_activo';
 
-// --- Stubs de Autenticación ---
-// Tu compañero de backend debe reemplazar estas funciones con llamadas
-// a la API real (fetch/axios hacia sus rutas).
+async function apiFetch(path, options = {}) {
+  const { headers: customHeaders, body, ...rest } = options;
+  const headers = {
+    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...customHeaders
+  };
+
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    ...rest
+  });
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  let data = null;
+  const contentType = response.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    data = await response.json();
+  } else {
+    const text = await response.text();
+    data = text ? { message: text } : null;
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      data?.error || data?.message || `Error del servidor (${response.status}).`
+    );
+  }
+
+  return data;
+}
+
+function normalizarEspacio(espacio) {
+  return {
+    ...espacio,
+    descripcion: espacio.descripcion || ''
+  };
+}
+
+// --- Servicio de Autenticación ---
 export const authService = {
-  /** Placeholder: retorna null (sin sesión activa) */
   obtenerSesionActiva() {
-    return null;
+    try {
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   },
 
-  /** Placeholder: simula login — no hace nada real */
   async iniciarSesion(correo, clave) {
-    // TODO: Reemplazar con fetch POST a /api/auth/login
-    console.warn('[storageService] iniciarSesion() es un placeholder. Implementar con backend.');
-    throw new Error('Funcionalidad de login pendiente de implementación en el backend.');
+    const usuario = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: { correo, clave }
+    });
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(usuario));
+    return usuario;
   },
 
-  /** Placeholder: simula registro — no hace nada real */
   async registrar(datosUsuario) {
-    // TODO: Reemplazar con fetch POST a /api/auth/registro
-    console.warn('[storageService] registrar() es un placeholder. Implementar con backend.');
-    throw new Error('Funcionalidad de registro pendiente de implementación en el backend.');
+    const usuario = await apiFetch('/api/auth/registro', {
+      method: 'POST',
+      body: datosUsuario
+    });
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(usuario));
+    return usuario;
   },
 
-  /** Placeholder: simula cerrar sesión */
-  cerrarSesion() {
-    // TODO: Reemplazar con fetch POST a /api/auth/logout
-    console.warn('[storageService] cerrarSesion() es un placeholder. Implementar con backend.');
+  async cerrarSesion() {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // El cierre de sesión local ya se ejecutó incluso si el servidor no responde.
+    }
   },
 
-  /** Placeholder: cambio de rol rápido para demo visual */
-  cambiarRolRapido(rol) {
-    // TODO: Reemplazar con lógica real de backend
-    console.warn('[storageService] cambiarRolRapido() es un placeholder. Implementar con backend.');
+  cambiarRolRapido() {
     return null;
   }
 };
 
-// --- Stubs de Espacios y Sedes ---
+// --- Servicio de Espacios y Sedes ---
 export const espaciosService = {
-  /** Placeholder: retorna array vacío */
-  obtenerSedes() {
-    // TODO: Reemplazar con fetch GET a /api/sedes
-    return [];
+  async obtenerSedes() {
+    return (await apiFetch('/api/sedes')) || [];
   },
 
-  /** Placeholder: retorna array vacío */
-  obtenerHorarios() {
-    // TODO: Reemplazar con fetch GET a /api/horarios
-    return [];
+  async obtenerHorarios() {
+    return (await apiFetch('/api/horarios')) || [];
   },
 
-  /** Placeholder: retorna array vacío */
-  obtenerEspacios() {
-    // TODO: Reemplazar con fetch GET a /api/espacios
-    return [];
+  async obtenerEspacios(idSede = null) {
+    const query = idSede ? `?idSede=${encodeURIComponent(idSede)}` : '';
+    const espacios = (await apiFetch(`/api/espacios${query}`)) || [];
+    return espacios.map(normalizarEspacio);
   },
 
-  /** Placeholder: cambiar estado de espacio */
   async cambiarEstadoEspacio(idEspacio, nuevoEstado) {
-    // TODO: Reemplazar con fetch PUT a /api/espacios/:id/estado
-    console.warn('[storageService] cambiarEstadoEspacio() es un placeholder. Implementar con backend.');
+    const actualizado = await apiFetch(`/api/espacios/${idEspacio}/estado`, {
+      method: 'PUT',
+      body: { estado: nuevoEstado }
+    });
+    return normalizarEspacio(actualizado);
   },
 
-  /** Placeholder: crear espacio */
   async crearEspacio(nuevoEspacio) {
-    // TODO: Reemplazar con fetch POST a /api/espacios
-    console.warn('[storageService] crearEspacio() es un placeholder. Implementar con backend.');
+    const creado = await apiFetch('/api/espacios', {
+      method: 'POST',
+      body: nuevoEspacio
+    });
+    return normalizarEspacio(creado);
   }
 };
 
-// --- Stubs de Reservas ---
+// --- Servicio de Reservas ---
 export const reservasService = {
-  /** Placeholder: retorna array vacío */
-  obtenerTodas() {
-    // TODO: Reemplazar con fetch GET a /api/reservas
-    return [];
+  async obtenerTodas() {
+    return (await apiFetch('/api/reservas')) || [];
   },
 
-  /** Placeholder: retorna array vacío */
-  obtenerPorUsuario(idUsuario) {
-    // TODO: Reemplazar con fetch GET a /api/reservas?usuario=:id
-    return [];
+  async obtenerPorUsuario(idUsuario) {
+    return (await apiFetch(`/api/reservas?usuario=${encodeURIComponent(idUsuario)}`)) || [];
   },
 
-  /** Placeholder: siempre retorna disponible */
-  verificarDisponibilidad(idEspacio, idHorario, fecha) {
-    // TODO: Reemplazar con fetch GET a /api/reservas/disponibilidad
-    return true;
+  async verificarDisponibilidad(idEspacio, idHorario, fecha) {
+    const params = new URLSearchParams({
+      idEspacio: String(idEspacio),
+      idHorario: String(idHorario),
+      fecha
+    });
+    const data = await apiFetch(`/api/reservas/disponibilidad?${params.toString()}`);
+    return Boolean(data?.disponible);
   },
 
-  /** Placeholder: simula creación de reserva */
+  async obtenerDisponibilidadFecha(idEspacio, fecha) {
+    const params = new URLSearchParams({
+      idEspacio: String(idEspacio),
+      fecha
+    });
+    return (await apiFetch(`/api/reservas/disponibilidad?${params.toString()}`)) || [];
+  },
+
   async crearReserva(datosReserva) {
-    // TODO: Reemplazar con fetch POST a /api/reservas
-    console.warn('[storageService] crearReserva() es un placeholder. Implementar con backend.');
-    throw new Error('Funcionalidad de reserva pendiente de implementación en el backend.');
+    return apiFetch('/api/reservas', {
+      method: 'POST',
+      body: datosReserva
+    });
   },
 
-  /** Placeholder: simula cancelación de reserva */
   async cancelarReserva(idReserva, idUsuario, esAdmin = false) {
-    // TODO: Reemplazar con fetch PUT a /api/reservas/:id/cancelar
-    console.warn('[storageService] cancelarReserva() es un placeholder. Implementar con backend.');
-    throw new Error('Funcionalidad de cancelación pendiente de implementación en el backend.');
+    return apiFetch(`/api/reservas/${idReserva}/cancelar`, {
+      method: 'PUT',
+      body: { idUsuario, esAdmin }
+    });
   },
 
-  /** Placeholder: simula actualización de estado */
   async actualizarEstado(idReserva, nuevoEstado) {
-    // TODO: Reemplazar con fetch PUT a /api/reservas/:id/estado
-    console.warn('[storageService] actualizarEstado() es un placeholder. Implementar con backend.');
-    throw new Error('Funcionalidad de actualización pendiente de implementación en el backend.');
+    return apiFetch(`/api/reservas/${idReserva}/estado`, {
+      method: 'PUT',
+      body: { estado: nuevoEstado }
+    });
   }
 };
 
-// --- Inicialización: ya no se necesita ---
 export function inicializarStorage() {
-  // No-op: el backend se encargará de la inicialización de datos.
-  console.info('[storageService] inicializarStorage() deshabilitado. Los datos provienen del backend.');
+  // No-op: los datos provienen del backend Spring Boot.
 }

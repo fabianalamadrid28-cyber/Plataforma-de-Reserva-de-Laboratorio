@@ -12,15 +12,7 @@ import {
   ShieldCheck,
   Building2
 } from 'lucide-react';
-import { USUARIOS_INICIALES } from '../data/initialData';
-
-// =============================================================================
-// AuthModal.jsx — SOLO VISUAL (sin lógica de backend)
-// =============================================================================
-// El formulario se renderiza completo visualmente.
-// Los accesos rápidos de demo funcionan con datos estáticos de initialData.
-// Login/Registro real está pendiente de implementación por el backend.
-// =============================================================================
+import { authService } from '../services/storageService';
 
 export default function AuthModal({ isOpen, onClose, onAuthExitosa }) {
   const [esRegistro, setEsRegistro] = useState(false);
@@ -30,23 +22,46 @@ export default function AuthModal({ isOpen, onClose, onAuthExitosa }) {
   const [apellidos, setApellidos] = useState('');
   const [carrera, setCarrera] = useState('Ingeniería de Sistemas');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    // Visual only: muestra mensaje indicando que el backend no está implementado
-    setError('Funcionalidad pendiente de implementación en el backend. Usa los accesos rápidos de demostración.');
-  };
-
-  // Acceso rápido con datos de demo (sin localStorage ni lógica real)
-  const handleDemoLogin = (rol) => {
-    setError('');
-    const usuario = USUARIOS_INICIALES.find(u => u.rol === rol);
-    if (usuario) {
+    setLoading(true);
+    try {
+      const usuario = esRegistro
+        ? await authService.registrar({ nombres, apellidos, correo, clave })
+        : await authService.iniciarSesion(correo, clave);
       onAuthExitosa(usuario);
       onClose();
+    } catch (err) {
+      setError(err.message || 'No se pudo completar la autenticación.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async (rol) => {
+    setError('');
+    const correoDemo = rol === 'ADMINISTRADOR'
+      ? 'admin@universidad.edu.pe'
+      : 'estudiante@universidad.edu.pe';
+    const claveDemo = rol === 'ADMINISTRADOR' ? 'admin1234' : 'estudiante123';
+
+    setEsRegistro(false);
+    setCorreo(correoDemo);
+    setClave(claveDemo);
+    setLoading(true);
+    try {
+      const usuario = await authService.iniciarSesion(correoDemo, claveDemo);
+      onAuthExitosa(usuario);
+      onClose();
+    } catch (err) {
+      setError(err.message || 'Registra una cuenta o verifica tus credenciales.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -180,8 +195,8 @@ export default function AuthModal({ isOpen, onClose, onAuthExitosa }) {
             </div>
           </div>
 
-          <button type="submit" className="btn-auth-submit">
-            {esRegistro ? 'Completar Registro' : 'Iniciar Sesión'}
+          <button type="submit" className="btn-auth-submit" disabled={loading}>
+            {loading ? 'Procesando...' : (esRegistro ? 'Completar Registro' : 'Iniciar Sesión')}
           </button>
         </form>
 
