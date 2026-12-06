@@ -9,7 +9,6 @@ async function apiFetch(path, options = {}) {
   };
 
   const response = await fetch(`${API_BASE}${path}`, {
-    credentials: 'include',
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
     ...rest
