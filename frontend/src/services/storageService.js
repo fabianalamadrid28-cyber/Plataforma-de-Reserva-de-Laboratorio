@@ -1,4 +1,4 @@
-const API_BASE = (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '');
+const API_BASE = '';
 const SESSION_STORAGE_KEY = 'edulab_usuario_activo';
 
 async function apiFetch(path, options = {}) {
@@ -7,6 +7,7 @@ async function apiFetch(path, options = {}) {
     ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...customHeaders
   };
+
   const response = await fetch(`${API_BASE}${path}`, {
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
